@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expert Consensus Card</title>
+<style>
+  :root{--bg:#0f1115;--card:#181b22;--line:#262a33;--ink:#e8eaee;--mute:#8b919c;--acc:#3ddc97;--bad:#ff6b6b;--warn:#ffcc66}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:18px 16px 8px;max-width:820px;margin:auto}
+  h1{font-size:20px;margin:0 0 2px}
+  .sub{color:var(--mute);font-size:13px}
+  main{max-width:820px;margin:auto;padding:0 16px 40px}
+  .demo{background:#3a2f12;color:var(--warn);border:1px solid #6b5520;padding:8px 12px;border-radius:8px;margin:10px 0;font-size:13px}
+  nav.tabs{display:flex;gap:6px;margin:12px 0}
+  nav.tabs button,.chips button{background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+  nav.tabs button.on,.chips button.on{color:var(--bg);background:var(--acc);border-color:var(--acc)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .pick{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px}
+  .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .tag{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+  .bet{font-size:17px;font-weight:650;margin:4px 0}
+  .meter{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0 6px}
+  .meter i{display:block;height:100%;background:var(--acc)}
+  .small{font-size:13px;color:var(--mute)}
+  details summary{cursor:pointer;color:var(--mute);font-size:13px;margin-top:6px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--mute);font-weight:500}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .pos{color:var(--acc)} .neg{color:var(--bad)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .stat b{display:block;font-size:18px}
+  .empty{color:var(--mute);padding:30px 0;text-align:center}
+  .res{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--line)}
+  .res.win{background:#123d2b;color:var(--acc)} .res.loss{background:#401b1b;color:var(--bad)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Expert Consensus Card</h1>
+  <div class="sub" id="meta">Loading…</div>
+</header>
+<main>
+  <div id="demo" class="demo" hidden>Demo data. These experts and games are made up so you can see how the page works.</div>
+  <nav class="tabs">
+    <button data-tab="card" class="on">Today</button>
+    <button data-tab="record">Record</button>
+    <button data-tab="experts">Experts</button>
+  </nav>
+  <div class="chips" id="chips"></div>
+  <section id="view"></section>
+</main>
+<script>
+const LEAGUES=["ALL","NFL","CFB","NBA","CBB","NHL","SOCCER"];
+const MKT={spread:"Spread",moneyline:"Moneyline",total:"Total",prop:"Prop"};
+let state={tab:"card",league:"ALL"},D={};
+
+const fmtOdds=o=>o==null?"":(o>0?"+":"")+Math.round(o);
+const fmtLine=(m,l)=>l==null?"":(m==="spread"&&l>0?"+":"")+l;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const units=u=>`<span class="${u>=0?"pos":"neg"}">${u>=0?"+":""}${u.toFixed(2)}u</span>`;
+
+function betText(p){
+  const line=p.line_median;
+  if(p.market==="spread")return `${p.side} ${fmtLine("spread",line)}`;
+  if(p.market==="moneyline")return `${p.side} ML`;
+  if(p.market==="total")return `${p.side==="over"?"Over":"Under"} ${line}`;
+  return `${p.subject}: ${p.side==="over"?"Over":"Under"} ${line}`;
+}
+function bestText(p){
+  if(p.market==="moneyline")return `Median odds ${fmtOdds(p.odds_median)}`;
+  if(p.line_best==null)return "";
+  const worse=p.line_median;
+  return `Bet at ${fmtLine(p.market,worse)} or better (best expert number ${fmtLine(p.market,p.line_best)})`;
+}
+const inLeague=x=>state.league==="ALL"||x.league===state.league;
+
+function renderCard(){
+  const picks=(D.card.picks||[]).filter(inLeague);
+  if(!picks.length)return `<div class="empty">No bets cleared the consensus bar today.</div>`;
+  return picks.map(p=>`
+    <div class="pick">
+      <div class="row"><span class="tag">${p.league} · ${MKT[p.market]}</span><span class="small">${p.experts_for} for · ${p.experts_against} against</span></div>
+      <div class="bet">${esc(betText(p))}</div>
+      <div class="small">${esc(p.event)}</div>
+      <div class="meter"><i style="width:${Math.round(p.weighted_share*100)}%"></i></div>
+      <div class="row small"><span>${Math.round(p.weighted_share*100)}% weighted agreement</span><span>${esc(bestText(p))}</span></div>
+      <details><summary>Who's on it</summary>
+        <table><tr><th>Rank</th><th>Expert</th><th class="n">Line</th><th class="n">Odds</th></tr>
+        ${p.backers.map(b=>`<tr><td>#${b.rank}</td><td>${esc(b.name)}</td><td class="n">${fmtLine(p.market,b.line)}</td><td class="n">${fmtOdds(+b.odds)}</td></tr>`).join("")}
+        </table></details>
+    </div>`).join("");
+}
+
+function tally(list){
+  const s={w:0,l:0,p:0,u:0};
+  list.forEach(h=>{if(!h.result)return;s[h.result==="win"?"w":h.result==="loss"?"l":"p"]++;s.u+=h.units||0});
+  return s;
+}
+function renderRecord(){
+  const hist=(D.history||[]).filter(inLeague).filter(h=>h.result);
+  if(!hist.length)return `<div class="empty">No graded consensus picks yet.</div>`;
+  const s=tally(hist),dec=s.w+s.l;
+  const byM=Object.keys(MKT).map(m=>[m,tally(hist.filter(h=>h.market===m))]).filter(([,t])=>t.w+t.l+t.p);
+  const recent=hist.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40);
+  return `
+    <div class="stats">
+      <div class="stat"><span class="small">Record</span><b>${s.w}-${s.l}${s.p?"-"+s.p:""}</b></div>
+      <div class="stat"><span class="small">Win %</span><b>${dec?(100*s.w/dec).toFixed(1):"–"}%</b></div>
+      <div class="stat"><span class="small">Units</span><b>${units(s.u)}</b></div>
+    </div>
+    <table><tr><th>Market</th><th class="n">Record</th><th class="n">Units</th></tr>
+      ${byM.map(([m,t])=>`<tr><td>${MKT[m]}</td><td class="n">${t.w}-${t.l}${t.p?"-"+t.p:""}</td><td class="n">${units(t.u)}</td></tr>`).join("")}
+    </table>
+    <h3 style="font-size:15px;margin:18px 0 6px">Recent</h3>
+    <table>${recent.map(h=>`<tr><td class="small">${h.date.slice(5)}</td><td>${esc(betText(h))}<div class="small">${h.league} · ${MKT[h.market]}</div></td><td class="n"><span class="res ${h.result}">${h.result}</span></td></tr>`).join("")}</table>`;
+}
+
+function renderExperts(){
+  let ex=D.experts.experts||[];
+  if(state.league!=="ALL")ex=ex.filter(e=>e.leagues[state.league]).sort((a,b)=>b.leagues[state.league].score-a.leagues[state.league].score);
+  if(!ex.length)return `<div class="empty">No ranked experts for this league yet.</div>`;
+  return `<p class="small">Ranked by shrunk ROI over the last year (small samples are pulled toward zero). Minimum 100 graded picks; only experts in profit make the pool.</p>
+  <table><tr><th>#</th><th>Expert</th><th class="n">Record</th><th class="n">Units</th><th class="n">ROI</th></tr>
+  ${ex.map(e=>{const s=state.league==="ALL"?e:{...e.leagues[state.league],roi:e.leagues[state.league].units/e.leagues[state.league].n};
+    return `<tr><td>${e.rank}</td><td>${esc(e.name)}<div class="small">${esc(e.source)}</div></td><td class="n">${s.record}</td><td class="n">${units(s.units)}</td><td class="n">${(100*s.roi).toFixed(1)}%</td></tr>`}).join("")}
+  </table>`;
+}
+
+function render(){
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===state.tab));
+  document.getElementById("chips").innerHTML=LEAGUES.map(l=>`<button data-l="${l}" class="${l===state.league?"on":""}">${l==="ALL"?"All":l}</button>`).join("");
+  document.getElementById("view").innerHTML={card:renderCard,record:renderRecord,experts:renderExperts}[state.tab]();
+}
+document.querySelector("nav.tabs").onclick=e=>{if(e.target.dataset.tab){state.tab=e.target.dataset.tab;render()}};
+document.getElementById("chips").onclick=e=>{if(e.target.dataset.l){state.league=e.target.dataset.l;render()}};
+
+Promise.all(["card","history","experts"].map(n=>fetch(`data/${n}.json`,{cache:"no-store"}).then(r=>r.json())))
+.then(([card,history,experts])=>{
+  D={card,history,experts};
+  const d=new Date(card.date+"T12:00:00");
+  document.getElementById("meta").textContent=`${d.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})} · ${card.pool_size} ranked experts · ${card.picks.length} consensus bets`;
+  document.getElementById("demo").hidden=!card.demo;
+  render();
+}).catch(()=>{document.getElementById("meta").textContent="Couldn't load today's data."});
+</script>
+</body>
+</html>
