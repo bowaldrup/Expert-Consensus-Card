@@ -1,0 +1,13 @@
+{
+  "leagues": ["NFL", "CFB", "NBA", "CBB", "NHL", "SOCCER"],
+  "markets": ["spread", "moneyline", "total", "prop"],
+  "pool_size": 100,
+  "min_graded_picks": 100,
+  "lookback_days": 365,
+  "shrinkage_picks": 150,
+  "consensus": {
+    "min_experts": { "spread": 5, "moneyline": 5, "total": 5, "prop": 4 },
+    "min_weighted_share": 0.70
+  },
+  "default_odds": -110
+}
