@@ -1,0 +1,33 @@
+name: Build consensus card
+
+on:
+  schedule:
+    # 7am, 11am, 3pm and 7pm US Central (picks keep landing through the day;
+    # later runs also grade yesterday's results)
+    - cron: "0 13,17,21,1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Grade yesterday, build today
+        run: |
+          YESTERDAY=$(TZ=America/Chicago date -d yesterday +%F)
+          TODAY=$(TZ=America/Chicago date +%F)
+          python run.py "$YESTERDAY" "$TODAY"
+      - name: Commit data
+        run: |
+          git config user.name "consensus-bot"
+          git config user.email "consensus-bot@users.noreply.github.com"
+          git add store data
+          git diff --cached --quiet || git commit -m "Consensus card $(TZ=America/Chicago date +%F\ %H:%M)"
+          git push
