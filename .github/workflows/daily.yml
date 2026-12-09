@@ -23,11 +23,11 @@ jobs:
         run: |
           YESTERDAY=$(TZ=America/Chicago date -d yesterday +%F)
           TODAY=$(TZ=America/Chicago date +%F)
-          python scripts/run.py "$YESTERDAY" "$TODAY"
+          python run.py "$YESTERDAY" "$TODAY"
       - name: Commit data
         run: |
           git config user.name "consensus-bot"
           git config user.email "consensus-bot@users.noreply.github.com"
-          git add data docs/data
+          git add store data
           git diff --cached --quiet || git commit -m "Consensus card $(TZ=America/Chicago date +%F\ %H:%M)"
           git push
