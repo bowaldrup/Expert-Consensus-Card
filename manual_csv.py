@@ -1,4 +1,5 @@
-"""Reads any CSV dropped into inbox/ (columns = the standard pick fields).
+"""Reads pick CSVs (columns = the standard pick fields) from inbox/ or any
+picks*.csv file at the repo root.
 
 This is the fallback intake and the template for site adapters: a site adapter
 just needs to return the same dicts from live pages instead of CSV rows.
@@ -8,7 +9,7 @@ import csv
 import glob
 import os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def _num(v):
@@ -22,7 +23,8 @@ def _num(v):
 
 def fetch(config):
     picks = []
-    for path in sorted(glob.glob(os.path.join(ROOT, "inbox", "*.csv"))):
+    paths = glob.glob(os.path.join(ROOT, "inbox", "*.csv")) + glob.glob(os.path.join(ROOT, "picks*.csv"))
+    for path in sorted(paths):
         with open(path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 row = {k.strip(): (v or "").strip() for k, v in row.items() if k}

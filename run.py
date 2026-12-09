@@ -1,6 +1,6 @@
 """Daily run: collect picks -> rank experts -> build consensus card -> grade history.
 
-Usage: python scripts/run.py [YYYY-MM-DD]   (defaults to today, US Central time)
+Usage: python run.py [YYYY-MM-DD]   (defaults to today, US Central time)
 """
 
 import gzip
@@ -18,12 +18,14 @@ try:
 except Exception:  # pragma: no cover
     TZ = timezone(timedelta(hours=-6))
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "scripts"))
-from sources import SOURCES  # noqa: E402
+ROOT = os.path.dirname(os.path.abspath(__file__))  # all files live at the repo root
+sys.path.insert(0, ROOT)
+import manual_csv  # noqa: E402  (add more pick sources to this list)
 
-DATA = os.path.join(ROOT, "data")          # private working store
-PUBLIC = os.path.join(ROOT, "docs", "data")  # what the web page reads
+SOURCES = [manual_csv]
+
+DATA = os.path.join(ROOT, "store")  # private working store
+PUBLIC = os.path.join(ROOT, "data")  # what index.html reads
 
 
 def load(name, default):
@@ -244,6 +246,7 @@ def main():
     history = grade_history(history, picks)
 
     demo = any(p.get("source") == "demo" for p in picks)
+    os.makedirs(DATA, exist_ok=True)
     with gzip.open(os.path.join(DATA, "picks.json.gz"), "wt", encoding="utf-8") as f:
         json.dump(picks, f, separators=(",", ":"))
     save("history.json", history)
